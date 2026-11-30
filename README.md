@@ -7,6 +7,20 @@ Safari kullanıcı aracısıyla tam masaüstü sitesi olarak açan bir `WKWebVie
   <img src=".github/assets/screenshot.png" width="760" alt="YouTube uygulaması ekran görüntüsü">
 </p>
 
+## ⬇️ İndir
+
+Derlemek istemiyorsan hazır uygulamayı indirebilirsin:
+
+**[En son sürümü indir →](https://github.com/ayakbalaya68/YouTubeApp/releases/latest)**
+(`YouTube-macos.zip`, Apple Silicon + Intel, macOS 14+)
+
+1. Zip'i aç, çıkan **YouTube.app**'i **Uygulamalar** klasörüne taşı.
+2. İlk açılışta uygulamaya **sağ tıkla → Aç** (imzalı ama noter onaylı olmadığı için macOS bir kez sorar).
+3. Yine de "zarar görmüş / açılamıyor" derse, Terminal'de şunu çalıştır ve tekrar aç:
+   ```sh
+   xattr -dr com.apple.quarantine /Applications/YouTube.app
+   ```
+
 ## Özellikler
 
 - **Yerel pencere ve araç çubuğu:** Geri / İleri / Ana Sayfa ve "TV'de Oynat" düğmeleri.
