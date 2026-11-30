@@ -141,33 +141,47 @@ let resumePositionScript = #"""
   }
 
   let lastId = null;
-  let restoredFor = null;
+  let doneFor = null;     // video id whose resume has been resolved
+  let pendingSince = 0;   // when the current video id first appeared
+  let lastSaved = -1;     // throttle writes
 
   setInterval(() => {
     const v = document.querySelector('video');
     const id = videoId();
     if (!v || !id || adShowing()) return;
 
-    if (id !== lastId) { lastId = id; restoredFor = null; }
+    if (id !== lastId) { lastId = id; doneFor = null; pendingSince = Date.now(); lastSaved = -1; }
 
-    // Save the current position while it is meaningfully into the video (not the first few
-    // seconds, not the last few seconds).
-    if (v.currentTime > 3 && (!v.duration || v.currentTime < v.duration - 5)) {
-      const o = load();
-      if (!(id in o) && Object.keys(o).length >= MAX) delete o[Object.keys(o)[0]];
-      o[id] = Math.floor(v.currentTime);
-      store(o);
-    }
-
-    // Restore once per video, only when it (re)starts at the beginning and we have a saved spot.
-    if (restoredFor !== id) {
+    // Resolve the resume FIRST. On a fresh page load YouTube can snap currentTime back to 0
+    // while the player initialises, so we re-apply the saved position every tick for a short
+    // window until it sticks. We must not save during this time — otherwise playback from 0
+    // would overwrite the saved spot before we ever reach it.
+    if (doneFor !== id) {
       const t = load()[id];
-      if (t && t > 3 && v.currentTime < 2 && (!v.duration || t < v.duration - 5)) {
-        try { v.currentTime = t; restoredFor = id; } catch (_) {}
-      } else if (v.currentTime >= 2) {
-        restoredFor = id; // already past the start; leave it alone
+      const withinWindow = Date.now() - pendingSince < 20000;
+      if (!t || t <= 3) {
+        doneFor = id;                                    // nothing worth restoring
+      } else if (Math.abs(v.currentTime - t) <= 3) {
+        doneFor = id;                                    // reached the saved spot
+      } else if (v.currentTime < 12 && withinWindow && (!v.duration || t < v.duration - 5)) {
+        try { v.currentTime = t; } catch (_) {}          // (re)apply; may be reset, retry next tick
+        return;
+      } else {
+        doneFor = id;                                    // user scrubbed on, or window elapsed
       }
     }
-  }, 1000);
+
+    // Save only after the resume is resolved, so a pending position is never clobbered.
+    if (doneFor === id && v.currentTime > 3 && (!v.duration || v.currentTime < v.duration - 5)) {
+      const now = Math.floor(v.currentTime);
+      if (now !== lastSaved) {
+        lastSaved = now;
+        const o = load();
+        if (!(id in o) && Object.keys(o).length >= MAX) delete o[Object.keys(o)[0]];
+        o[id] = now;
+        store(o);
+      }
+    }
+  }, 700);
 })();
 """#
