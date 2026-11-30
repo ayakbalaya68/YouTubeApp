@@ -1,0 +1,9 @@
+# Build & dağıtım çıktıları
+.build/
+dist/
+
+# macOS
+.DS_Store
+
+# Günlük/çıktı dosyaları
+*.log
