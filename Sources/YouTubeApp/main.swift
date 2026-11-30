@@ -39,6 +39,10 @@ final class BrowserWindowController: NSWindowController, WKNavigationDelegate, W
         webView.customUserAgent = safariUA
         webView.allowsBackForwardNavigationGestures = true
         webView.allowsMagnification = true
+        // Restore the last zoom level (controls how many videos fit per row).
+        if let z = UserDefaults.standard.object(forKey: zoomDefaultsKey) as? Double, z > 0 {
+            webView.pageZoom = CGFloat(z)
+        }
         // Keep playing when the lid closes or the display sleeps: by default WebKit treats an
         // occluded window as a hidden page and suspends its media.
         if webView.responds(to: NSSelectorFromString("_setWindowOcclusionDetectionEnabled:")) {
@@ -225,8 +229,11 @@ final class BrowserWindowController: NSWindowController, WKNavigationDelegate, W
     }
 }
 
+let zoomDefaultsKey = "pageZoom"
+
 private extension NSToolbarItem.Identifier {
     static let back = Self("back"), forward = Self("forward"), home = Self("home"), tv = Self("tv")
+    static let zoomOut = Self("zoomOut"), zoomIn = Self("zoomIn")
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSMenuItemValidation {
@@ -299,7 +306,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSM
     // MARK: Toolbar
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [.back, .forward, .home, .flexibleSpace, .tv]
+        [.back, .forward, .home, .zoomOut, .zoomIn, .flexibleSpace, .tv]
     }
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
         toolbarDefaultItemIdentifiers(toolbar)
@@ -312,12 +319,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSM
             .back: ("Geri", "chevron.left", #selector(goBack)),
             .forward: ("İleri", "chevron.right", #selector(goForward)),
             .home: ("Ana Sayfa", "house", #selector(goHome)),
+            .zoomOut: ("Küçült", "minus.magnifyingglass", #selector(zoomOut)),
+            .zoomIn: ("Büyüt", "plus.magnifyingglass", #selector(zoomIn)),
             .tv: ("TV'de Oynat", "tv", #selector(castToTV)),
         ]
         guard let (label, symbol, action) = specs[id] else { return nil }
         let item = NSToolbarItem(itemIdentifier: id)
         item.label = label
-        item.toolTip = id == .tv ? "Bu videoyu TizenTube / YouTube TV'de oynat" : label
+        let tips: [NSToolbarItem.Identifier: String] = [
+            .tv: "Bu videoyu TizenTube / YouTube TV'de oynat",
+            .zoomOut: "Küçült — satırda daha çok video (⌘−)",
+            .zoomIn: "Büyüt — satırda daha az video (⌘+)",
+        ]
+        item.toolTip = tips[id] ?? label
         item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
         item.target = self
         item.action = action
@@ -433,9 +447,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSM
     @objc func goForward() { web.goForward() }
     @objc func reload() { web.reload() }
     @objc func goHome() { controller.loadHome() }
-    @objc func zoomIn() { web.pageZoom += 0.1 }
-    @objc func zoomOut() { web.pageZoom = max(0.3, web.pageZoom - 0.1) }
-    @objc func zoomReset() { web.pageZoom = 1 }
+    private func saveZoom() { UserDefaults.standard.set(Double(web.pageZoom), forKey: zoomDefaultsKey) }
+    @objc func zoomIn() { web.pageZoom = min(3.0, web.pageZoom + 0.1); saveZoom() }
+    @objc func zoomOut() { web.pageZoom = max(0.3, web.pageZoom - 0.1); saveZoom() }
+    @objc func zoomReset() { web.pageZoom = 1; saveZoom() }
     @objc func copyURL() {
         guard let url = web.url else { return }
         NSPasteboard.general.clearContents()
