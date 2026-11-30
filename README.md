@@ -3,6 +3,10 @@
 YouTube için küçük, yerel (native) bir macOS uygulaması: `youtube.com`'u kendi penceresinde,
 Safari kullanıcı aracısıyla tam masaüstü sitesi olarak açan bir `WKWebView` sarmalayıcısı.
 
+<p align="center">
+  <img src=".github/assets/screenshot.png" width="760" alt="YouTube uygulaması ekran görüntüsü">
+</p>
+
 ## Özellikler
 
 - **Yerel pencere ve araç çubuğu:** Geri / İleri / Ana Sayfa ve "TV'de Oynat" düğmeleri.
