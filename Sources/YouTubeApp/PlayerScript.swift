@@ -109,6 +109,34 @@ let playerScript = #"""
 })();
 """#
 
+/// Injected into youtube.com: reports the playing video's title and state to the app so it can
+/// publish it to the system "Now Playing" (Control Center, media keys, HomePod / AirPlay).
+let nowPlayingScript = #"""
+(() => {
+  if (window.__ytNPInstalled) return;
+  window.__ytNPInstalled = true;
+  const post = (o) => { try { window.webkit.messageHandlers.tv.postMessage(o); } catch (_) {} };
+
+  function report() {
+    const v = document.querySelector('video');
+    if (!v || isNaN(v.duration) || v.duration <= 0) return;
+    const title = (document.title || 'YouTube').replace(/\s*-\s*YouTube\s*$/, '').trim();
+    post({
+      type: 'np',
+      title: title || 'YouTube',
+      playing: !v.paused && !v.ended,
+      time: v.currentTime || 0,
+      duration: v.duration || 0,
+    });
+  }
+
+  setInterval(report, 1000);
+  for (const ev of ['play', 'pause', 'ended', 'seeked', 'loadedmetadata']) {
+    document.addEventListener(ev, report, true);
+  }
+})();
+"""#
+
 /// Injected into youtube.com: remembers each video's playback position and resumes it when you
 /// open that video again — after pressing the Back button, or later from the History page or a
 /// thumbnail. Positions are kept in localStorage so they survive app restarts. YouTube otherwise

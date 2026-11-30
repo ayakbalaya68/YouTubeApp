@@ -18,9 +18,12 @@ final class BrowserWindowController: NSWindowController, WKNavigationDelegate, W
     let webView: WKWebView
     /// Called with "cast" or "pair" from the injected player menu.
     var onPlayerMessage: ((String) -> Void)?
+    /// Called with the now-playing state reported by the page.
+    var onNowPlaying: (([String: Any]) -> Void)?
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let body = message.body as? [String: Any], let type = body["type"] as? String else { return }
+        if type == "np" { onNowPlaying?(body); return }
         onPlayerMessage?(type)
     }
 
@@ -86,6 +89,8 @@ final class BrowserWindowController: NSWindowController, WKNavigationDelegate, W
             WKUserScript(source: playerScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         ucc.addUserScript(
             WKUserScript(source: resumePositionScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        ucc.addUserScript(
+            WKUserScript(source: nowPlayingScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         ucc.add(self, name: "tv")
         load(url)
     }
@@ -227,6 +232,7 @@ private extension NSToolbarItem.Identifier {
 final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSMenuItemValidation {
     var controller: BrowserWindowController!
     private let tv = LoungeClient.shared
+    private let nowPlaying = NowPlayingManager()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Show the logo as-is in the Dock (no light rounded-square background).
@@ -258,6 +264,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSToolbarDelegate, NSM
             case "pair": self?.pairTV(thenCast: true)
             default: break
             }
+        }
+        controller.onNowPlaying = { [weak self] body in
+            self?.nowPlaying.update(
+                title: (body["title"] as? String) ?? "YouTube",
+                artist: "YouTube",
+                playing: (body["playing"] as? Bool) ?? false,
+                time: (body["time"] as? Double) ?? 0,
+                duration: (body["duration"] as? Double) ?? 0)
+        }
+        nowPlaying.onCommand = { [weak self] cmd in
+            guard let self else { return }
+            let js: String
+            switch cmd {
+            case "play": js = "document.querySelector('video')?.play()"
+            case "pause": js = "document.querySelector('video')?.pause()"
+            case "toggle":
+                js = "(() => { const v = document.querySelector('video'); if (v) { v.paused ? v.play() : v.pause(); } })()"
+            case "next": js = "document.querySelector('.ytp-next-button')?.click()"
+            case "previous": js = "document.querySelector('.ytp-prev-button')?.click()"
+            default: js = ""
+            }
+            if !js.isEmpty { self.web.evaluateJavaScript(js) }
         }
         let toolbar = NSToolbar(identifier: "main")
         toolbar.delegate = self
